@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+    --font-hindi: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  .font-hindi {
+    font-family: var(--font-hindi);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Skip off-screen layout & paint for 96-question sheets to keep interactions sub-millisecond */
+@media screen {
+  .cv-question {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 156px;
+    contain: layout style;
+  }
+
+  .cv-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 148px;
+    contain: layout style;
+  }
+}
+
+/* Authentic Bihar Board A4 Examination Paper Print Layout */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 13mm 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10.5pt !important;
+    line-height: 1.45 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .cv-question,
+  .cv-card {
+    content-visibility: visible !important;
+    contain: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-paper-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .print-question-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-mcq-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px 18px !important;
+  }
+
+  .print-section-break {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .print-hide-answers .print-answer-box {
+    display: none !important;
+  }
+}

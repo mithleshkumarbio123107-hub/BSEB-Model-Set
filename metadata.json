@@ -1,0 +1,6 @@
+{
+  "name": "BSEB Class 12 Biology — 64 Model Sets",
+  "description": "Bilingual Hindi and English BSEB Class 12 Biology 70-mark Model Question Paper generator and interactive board exam platform strictly aligned with NCERT Biology PDFs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
