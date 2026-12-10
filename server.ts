@@ -7,7 +7,7 @@ import crypto from 'crypto';
 import multer from 'multer';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const PDF_META_PATH = path.join(DATA_DIR, 'uploaded-pdfs.json');
 const ANALYTICS_PATH = path.join(DATA_DIR, 'analytics.json');
@@ -356,6 +356,11 @@ const upload = multer({
 async function startServer(): Promise<void> {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
+
+  // Health check endpoint for Render / Cloud Run
+  app.get('/healthz', (_req, res) => {
+    res.status(200).send('ok');
+  });
 
   // 0. Visitor & Usage Analytics Endpoints
   app.post('/api/analytics/track', (req, res) => {
@@ -851,8 +856,14 @@ ${existingStems}
     }
   });
 
-  // Mount Vite middleware in development, or serve static dist in production
-  if (process.env.NODE_ENV !== 'production') {
+  // Mount Vite middleware in development, or serve static dist in production / Render
+  const distDir = path.resolve(process.cwd(), 'dist');
+  const isProd =
+    process.env.NODE_ENV === 'production' ||
+    process.env.RENDER === 'true' ||
+    process.env.npm_lifecycle_event === 'start';
+
+  if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -860,7 +871,6 @@ ${existingStems}
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
     app.use(
       '/assets',
       express.static(path.join(distDir, 'assets'), {
@@ -875,9 +885,21 @@ ${existingStems}
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`BSEB Class 12 Biology Server running on http://0.0.0.0:${PORT}`);
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`Received ${signal}, flushing analytics and shutting down gracefully...`);
+    flushAnalyticsToDisk();
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 3000).unref();
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

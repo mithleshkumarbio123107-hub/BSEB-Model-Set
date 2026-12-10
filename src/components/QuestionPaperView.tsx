@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
   FileText,
   Loader2,
   RefreshCw,
@@ -398,29 +399,53 @@ const OmrAnswerKeyGrid = memo(function OmrAnswerKeyGrid({
   sourceLabel,
   isHi,
   isBoth,
+  onDownloadAnswerSheet,
+  downloadedSheet,
 }: {
   sectionA: McqQuestion[];
   setCode: string;
   sourceLabel: { en: string; hi: string };
   isHi: boolean;
   isBoth: boolean;
+  onDownloadAnswerSheet: () => void;
+  downloadedSheet: boolean;
 }) {
   return (
     <section
       id="omr-key"
       className="cv-question print-answer-box print-section-break pt-9 mt-8 border-t-2 border-[#0F172A]"
     >
-      <div className="mb-4">
-        <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">
-          {isBoth
-            ? 'Section A / खण्ड - अ : Official OMR Answer Key (आधिकारिक ओएमआर उत्तर कुंजी, Q.1–70)'
-            : isHi
-            ? 'खण्ड - अ : आधिकारिक ओएमआर उत्तर कुंजी (प्रश्न 1–70)'
-            : 'Section A : Official OMR Answer Key (Questions 1–70)'}
-        </h2>
-        <p className="text-xs text-slate-500 mt-0.5">
-          {setCode} · {isHi ? sourceLabel.hi : sourceLabel.en}
-        </p>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">
+            {isBoth
+              ? 'Section A / खण्ड - अ : Official OMR Answer Key (आधिकारिक ओएमआर उत्तर कुंजी, Q.1–70)'
+              : isHi
+              ? 'खण्ड - अ : आधिकारिक ओएमआर उत्तर कुंजी (प्रश्न 1–70)'
+              : 'Section A : Official OMR Answer Key (Questions 1–70)'}
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {setCode} · {isHi ? sourceLabel.hi : sourceLabel.en}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onDownloadAnswerSheet}
+          className="no-print inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#059669] hover:bg-[#047857] rounded-lg transition-colors cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>
+            {downloadedSheet
+              ? isHi
+                ? 'उत्तर पत्रक डाउनलोड हो गया ✓'
+                : 'Answer Sheet Downloaded ✓'
+              : isBoth
+              ? 'Download Answer Sheet / उत्तर पत्रक'
+              : isHi
+              ? 'उत्तर पत्रक डाउनलोड करें'
+              : 'Download Answer Sheet'}
+          </span>
+        </button>
       </div>
 
       <div className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-10 gap-1.5 font-mono-tabular text-xs">
@@ -461,6 +486,7 @@ export const QuestionPaperView = memo(function QuestionPaperView({
 }: QuestionPaperViewProps) {
   const [expandedShort, setExpandedShort] = useState<Record<number, boolean>>({});
   const [expandedLong, setExpandedLong] = useState<Record<number, boolean>>({});
+  const [downloadedSheet, setDownloadedSheet] = useState<boolean>(false);
 
   const isHi = medium === 'hi';
   const isBoth = medium === 'both';
@@ -474,6 +500,17 @@ export const QuestionPaperView = memo(function QuestionPaperView({
     setExpandedLong((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
+  const handleDownloadAnswerSheet = useCallback(() => {
+    if (!paper) return;
+    import('../utils/answerSheet')
+      .then(({ downloadStudentAnswerSheet }) => {
+        downloadStudentAnswerSheet({ paper, selectedAnswers, medium });
+        setDownloadedSheet(true);
+        window.setTimeout(() => setDownloadedSheet(false), 2200);
+      })
+      .catch(() => undefined);
+  }, [paper, selectedAnswers, medium]);
+
   // O(1) lookup map for MCQ correct answers
   const correctIndexById = useMemo(() => {
     const map = new Map<number, number>();
@@ -486,7 +523,7 @@ export const QuestionPaperView = memo(function QuestionPaperView({
   }, [paper]);
 
   // Score calculation for Section A (max 35 counted per BSEB rule)
-  const { attemptedCount, correctCount, bsebCountedScore } = useMemo(() => {
+  const { attemptedCount, correctCount, wrongCount, bsebCountedScore } = useMemo(() => {
     let attempted = 0;
     let correct = 0;
     for (const idStr in selectedAnswers) {
@@ -498,6 +535,7 @@ export const QuestionPaperView = memo(function QuestionPaperView({
     return {
       attemptedCount: attempted,
       correctCount: correct,
+      wrongCount: attempted - correct,
       bsebCountedScore: Math.min(correct, 35),
     };
   }, [selectedAnswers, correctIndexById]);
@@ -787,6 +825,15 @@ export const QuestionPaperView = memo(function QuestionPaperView({
             ·
           </span>
           <span>
+            <span className="text-slate-400">{isHi ? 'गलत : ' : 'Wrong: '}</span>
+            <strong className={wrongCount > 0 && revealMcqFeedback ? 'text-red-400' : 'text-slate-300'}>
+              {revealMcqFeedback ? `${wrongCount}` : '—'}
+            </strong>
+          </span>
+          <span aria-hidden="true" className="text-slate-600">
+            ·
+          </span>
+          <span>
             <span className="text-slate-400">
               {isHi ? 'बीएसईबी प्राप्तांक (अधिकतम 35) : ' : 'BSEB Counted Score (Max 35): '}
             </span>
@@ -796,7 +843,7 @@ export const QuestionPaperView = memo(function QuestionPaperView({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {practiceMode === 'exam' && !examSubmitted && (
             <button
               type="button"
@@ -806,6 +853,24 @@ export const QuestionPaperView = memo(function QuestionPaperView({
               {isHi ? 'मूल्यांकन करें' : 'Evaluate OMR'}
             </button>
           )}
+          <button
+            type="button"
+            onClick={handleDownloadAnswerSheet}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#059669] hover:bg-[#047857] text-white rounded-md transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {downloadedSheet
+                ? isHi
+                  ? 'डाउनलोड हो गया ✓'
+                  : 'Downloaded ✓'
+                : isBoth
+                ? 'Download Answer Sheet / उत्तर पत्रक'
+                : isHi
+                ? 'उत्तर पत्रक डाउनलोड करें'
+                : 'Download Answer Sheet'}
+            </span>
+          </button>
           {attemptedCount > 0 && (
             <button
               type="button"
@@ -1090,6 +1155,8 @@ export const QuestionPaperView = memo(function QuestionPaperView({
           sourceLabel={paper.sourceLabel}
           isHi={isHi}
           isBoth={isBoth}
+          onDownloadAnswerSheet={handleDownloadAnswerSheet}
+          downloadedSheet={downloadedSheet}
         />
       </article>
     </div>
