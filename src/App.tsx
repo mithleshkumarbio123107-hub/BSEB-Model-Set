@@ -137,7 +137,7 @@ export default function App() {
   // Resolve any of the 64 model sets (instant sync hit if cached/saved, lazy chunk load otherwise)
   useEffect(() => {
     const customOverride = savedPapers[selectedSetNumber];
-    if (customOverride) {
+    if (customOverride && Array.isArray(customOverride.sectionA) && customOverride.sectionA.length > 0) {
       setResolvedPaper(customOverride);
       setLoadingPaper(false);
       return;
@@ -222,7 +222,10 @@ export default function App() {
 
   // Instant synchronous resolution when switching to an already-cached or saved paper
   const currentPaper: ModelPaper | null = useMemo(() => {
-    if (savedPapers[selectedSetNumber]) return savedPapers[selectedSetNumber];
+    const customOverride = savedPapers[selectedSetNumber];
+    if (customOverride && Array.isArray(customOverride.sectionA) && customOverride.sectionA.length > 0) {
+      return customOverride;
+    }
     const cached = getCachedModelPaper(selectedSetNumber);
     if (cached) return cached;
     return resolvedPaper && resolvedPaper.setNumber === selectedSetNumber ? resolvedPaper : null;

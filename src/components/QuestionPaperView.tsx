@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -487,6 +487,13 @@ export const QuestionPaperView = memo(function QuestionPaperView({
   const [expandedShort, setExpandedShort] = useState<Record<number, boolean>>({});
   const [expandedLong, setExpandedLong] = useState<Record<number, boolean>>({});
   const [downloadedSheet, setDownloadedSheet] = useState<boolean>(false);
+
+  const activeSetNumber = paper?.setNumber;
+  useEffect(() => {
+    setExpandedShort({});
+    setExpandedLong({});
+    setDownloadedSheet(false);
+  }, [activeSetNumber]);
 
   const isHi = medium === 'hi';
   const isBoth = medium === 'both';

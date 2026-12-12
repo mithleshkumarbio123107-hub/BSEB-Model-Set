@@ -1,4 +1,4 @@
-import { Printer } from 'lucide-react';
+import { Loader2, Printer } from 'lucide-react';
 import type { Medium, ModelPaper } from '../types/bseb';
 
 interface MarkingSchemeViewProps {
@@ -23,21 +23,21 @@ export function MarkingSchemeView({
     return (
       <div className="max-w-[920px] mx-auto py-10 px-4 sm:px-6">
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-3">
-          <h1 className="text-lg font-bold text-[#0F172A]">
-            {isHi ? 'इस सेट की अंक योजना अभी जनरेट नहीं हुई है' : 'No Marking Scheme Generated Yet for This Set'}
-          </h1>
-          <p className="text-sm text-slate-600 max-w-md mx-auto">
-            {isHi
-              ? 'कृपया पहले इस सेट को अपने एनसीईआरटी पीडीएफ से जनरेट करें, अथवा पूर्व-संकलित सेट 1 या सेट 33 चुनें।'
-              : 'Generate this set from your uploaded NCERT PDFs first, or switch to pre-loaded Set 1 or Set 33 to inspect the complete bilingual marking scheme.'}
-          </p>
-          <button
-            type="button"
-            onClick={onGoToPaper}
-            className="px-4 py-2 text-sm font-semibold text-white bg-[#059669] hover:bg-[#047857] rounded-lg cursor-pointer"
-          >
-            {isHi ? 'प्रश्न-पत्र पृष्ठ पर जाएँ' : 'Go to Question Paper'}
-          </button>
+          <div className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#0F172A]">
+            <Loader2 className="w-4 h-4 text-[#059669] animate-spin" />
+            <span>
+              {isHi ? 'आधिकारिक अंक योजना लोड हो रही है...' : 'Loading Official Marking Scheme...'}
+            </span>
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={onGoToPaper}
+              className="mt-2 px-4 py-2 text-xs font-semibold text-[#0F172A] bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+            >
+              {isHi ? 'प्रश्न-पत्र पृष्ठ पर जाएँ' : 'Go to Question Paper'}
+            </button>
+          </div>
         </div>
       </div>
     );
