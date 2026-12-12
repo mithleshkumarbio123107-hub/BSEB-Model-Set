@@ -4,7 +4,7 @@ import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { SetSidebar } from './components/SetSidebar';
 import { QuestionPaperView } from './components/QuestionPaperView';
 import { getSetBlueprint } from './data/curriculum';
-import { SAMPLE_FULL_SYLLABUS_SET_33 } from './data/sampleFullSyllabus';
+import { getCachedModelPaper, loadModelPaper } from './data/paperResolver';
 import { isDeveloperEnvironment } from './utils/env';
 import {
   loadSavedAnswers,
@@ -72,11 +72,12 @@ export default function App() {
   const [includeKeyInPrint, setIncludeKeyInPrint] = useState<boolean>(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
 
-  // Lazy-loaded chapter sample Set 1 so initial parse only loads Set 33
-  const [chapterSample1, setChapterSample1] = useState<ModelPaper | null>(null);
-
-  // Saved generated papers (merged with pre-loaded Set 1 and Set 33)
+  // Saved custom developer-generated papers (override built-in 64 sets if present)
   const [savedPapers, setSavedPapers] = useState<SavedPapersMap>(() => loadSavedPapers());
+  const [resolvedPaper, setResolvedPaper] = useState<ModelPaper | null>(
+    () => getCachedModelPaper(33)
+  );
+  const [loadingPaper, setLoadingPaper] = useState<boolean>(false);
   const [answersMap, setAnswersMap] = useState<SavedAnswersMap>(() => loadSavedAnswers());
   const [examSubmittedMap, setExamSubmittedMap] = useState<Record<number, boolean>>({});
 
@@ -133,14 +134,43 @@ export default function App() {
     []
   );
 
-  // Load Set 1 chapter sample asynchronously in idle time (or immediately if user opens Set 1)
-  const ensureChapterSample1 = useCallback(() => {
-    import('./data/sampleChapterSet')
-      .then((m) => setChapterSample1(m.SAMPLE_CHAPTER_SET_1))
-      .catch(() => undefined);
-  }, []);
+  // Resolve any of the 64 model sets (instant sync hit if cached/saved, lazy chunk load otherwise)
+  useEffect(() => {
+    const customOverride = savedPapers[selectedSetNumber];
+    if (customOverride) {
+      setResolvedPaper(customOverride);
+      setLoadingPaper(false);
+      return;
+    }
 
-  // Track initial page visit, prefetch Set 1 in browser idle time, and only fetch PDFs on Developer host
+    const cached = getCachedModelPaper(selectedSetNumber);
+    if (cached) {
+      setResolvedPaper(cached);
+      setLoadingPaper(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingPaper(true);
+    loadModelPaper(selectedSetNumber)
+      .then((paper) => {
+        if (!cancelled) {
+          setResolvedPaper(paper);
+          setLoadingPaper(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoadingPaper(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSetNumber, savedPapers]);
+
+  // Track initial page visit, prefetch Set 1 in idle time, and only fetch PDFs on Developer host
   useEffect(() => {
     if (!trackedInitialVisitRef.current) {
       trackedInitialVisitRef.current = true;
@@ -152,10 +182,13 @@ export default function App() {
       cancelIdleCallback?: (id: number) => void;
     };
     let idleHandle: number | null = null;
+    const prefetchSet1 = () => {
+      loadModelPaper(1).catch(() => undefined);
+    };
     if (typeof idleWin.requestIdleCallback === 'function') {
-      idleHandle = idleWin.requestIdleCallback(() => ensureChapterSample1(), { timeout: 1200 });
+      idleHandle = idleWin.requestIdleCallback(prefetchSet1, { timeout: 1200 });
     } else {
-      idleHandle = window.setTimeout(() => ensureChapterSample1(), 400);
+      idleHandle = window.setTimeout(prefetchSet1, 400);
     }
 
     if (IS_DEVELOPER) {
@@ -180,25 +213,21 @@ export default function App() {
         }
       }
     };
-  }, [trackEvent, ensureChapterSample1]);
-
-  // Merge pre-loaded authentic 70-mark samples with any saved sets
-  const availablePapers = useMemo<Record<number, ModelPaper>>(() => {
-    const base: Record<number, ModelPaper> = {
-      33: SAMPLE_FULL_SYLLABUS_SET_33,
-      ...savedPapers,
-    };
-    if (chapterSample1 && !savedPapers[1]) {
-      base[1] = chapterSample1;
-    }
-    return base;
-  }, [savedPapers, chapterSample1]);
+  }, [trackEvent]);
 
   const currentBlueprint = useMemo(
     () => getSetBlueprint(selectedSetNumber),
     [selectedSetNumber]
   );
-  const currentPaper: ModelPaper | null = availablePapers[selectedSetNumber] ?? null;
+
+  // Instant synchronous resolution when switching to an already-cached or saved paper
+  const currentPaper: ModelPaper | null = useMemo(() => {
+    if (savedPapers[selectedSetNumber]) return savedPapers[selectedSetNumber];
+    const cached = getCachedModelPaper(selectedSetNumber);
+    if (cached) return cached;
+    return resolvedPaper && resolvedPaper.setNumber === selectedSetNumber ? resolvedPaper : null;
+  }, [savedPapers, selectedSetNumber, resolvedPaper]);
+
   const currentAnswers = answersMap[selectedSetNumber] ?? EMPTY_ANSWERS;
   const isExamSubmitted = Boolean(examSubmittedMap[selectedSetNumber]);
 
@@ -207,20 +236,14 @@ export default function App() {
     setActiveTab(tab);
   }, []);
 
-  const handleChangeSetMode = useCallback(
-    (mode: SetMode) => {
-      setSetMode(mode);
-      if (mode === 'chapter') {
-        ensureChapterSample1();
-        if (selectedSetRef.current > 32) {
-          setSelectedSetNumber(1);
-        }
-      } else if (mode === 'full' && selectedSetRef.current <= 32) {
-        setSelectedSetNumber(33);
-      }
-    },
-    [ensureChapterSample1]
-  );
+  const handleChangeSetMode = useCallback((mode: SetMode) => {
+    setSetMode(mode);
+    if (mode === 'chapter' && selectedSetRef.current > 32) {
+      setSelectedSetNumber(1);
+    } else if (mode === 'full' && selectedSetRef.current <= 32) {
+      setSelectedSetNumber(33);
+    }
+  }, []);
 
   const handleChangeMedium = useCallback(
     (nextMedium: Medium) => {
@@ -232,9 +255,6 @@ export default function App() {
 
   const handleSelectSet = useCallback(
     (setNumber: number) => {
-      if (setNumber === 1) {
-        ensureChapterSample1();
-      }
       setSelectedSetNumber(setNumber);
       setSetMode(setNumber <= 32 ? 'chapter' : 'full');
       setGenerationError(null);
@@ -242,7 +262,7 @@ export default function App() {
       setActiveTab((prev) => (prev === 'sets' || prev === 'admin' ? 'paper' : prev));
       window.scrollTo(0, 0);
     },
-    [trackEvent, ensureChapterSample1]
+    [trackEvent]
   );
 
   const handleSelectMcqOption = useCallback(
@@ -485,10 +505,8 @@ export default function App() {
             onChangeSetMode={handleChangeSetMode}
             selectedSetNumber={selectedSetNumber}
             onSelectSet={handleSelectSet}
-            availablePapers={availablePapers}
             mobileOpen={mobileSidebarOpen}
             onCloseMobile={handleCloseMobileSidebar}
-            isDeveloper={IS_DEVELOPER}
           />
         )}
 
@@ -498,6 +516,7 @@ export default function App() {
               medium={medium}
               blueprint={currentBlueprint}
               paper={currentPaper}
+              loadingPaper={loadingPaper}
               practiceMode={practiceMode}
               selectedAnswers={currentAnswers}
               examSubmitted={isExamSubmitted}
@@ -512,7 +531,6 @@ export default function App() {
               generationError={generationError}
               onGenerateCurrentSet={handleGenerateCurrentSet}
               onOpenPdfVault={handleOpenPdfVault}
-              onJumpToSet={handleSelectSet}
               isDeveloper={IS_DEVELOPER}
             />
           )}
@@ -534,7 +552,6 @@ export default function App() {
                 medium={medium}
                 setMode={setMode}
                 onChangeSetMode={handleChangeSetMode}
-                availablePapers={availablePapers}
                 onOpenSet={handleSelectSet}
                 onGenerateSet={handleGenerateSet}
                 generating={generating}

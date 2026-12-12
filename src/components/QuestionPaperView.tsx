@@ -28,6 +28,7 @@ interface QuestionPaperViewProps {
   medium: Medium;
   blueprint: SetBlueprint;
   paper: ModelPaper | null;
+  loadingPaper?: boolean;
   practiceMode: ExamPracticeMode;
   selectedAnswers: Record<number, number>;
   examSubmitted: boolean;
@@ -42,7 +43,6 @@ interface QuestionPaperViewProps {
   generationError: string | null;
   onGenerateCurrentSet: () => void;
   onOpenPdfVault: () => void;
-  onJumpToSet: (setNumber: number) => void;
   isDeveloper: boolean;
 }
 
@@ -467,6 +467,7 @@ export const QuestionPaperView = memo(function QuestionPaperView({
   medium,
   blueprint,
   paper,
+  loadingPaper = false,
   practiceMode,
   selectedAnswers,
   examSubmitted,
@@ -481,7 +482,6 @@ export const QuestionPaperView = memo(function QuestionPaperView({
   generationError,
   onGenerateCurrentSet,
   onOpenPdfVault,
-  onJumpToSet,
   isDeveloper,
 }: QuestionPaperViewProps) {
   const [expandedShort, setExpandedShort] = useState<Record<number, boolean>>({});
@@ -540,9 +540,8 @@ export const QuestionPaperView = memo(function QuestionPaperView({
     };
   }, [selectedAnswers, correctIndexById]);
 
-  // If no paper is published/generated yet for this set number
+  // Brief loading skeleton while the unit's code-split question bank loads on first click (~30ms)
   if (!paper) {
-    const isGeneratingThis = isDeveloper && generating && generating.setNumber === blueprint.setNumber;
     return (
       <div className="max-w-[920px] mx-auto py-8 px-4 sm:px-6">
         <div className={`bg-white border border-slate-200 rounded-xl p-6 sm:p-10 ${langFont}`}>
@@ -556,161 +555,68 @@ export const QuestionPaperView = memo(function QuestionPaperView({
             </span>
           </div>
 
-          <div className="mt-6 space-y-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] text-balance">
-              {isHi
-                ? `मॉडल सेट ${blueprint.setNumber} — ${blueprint.chapterName.hi}`
-                : `Model Set ${blueprint.setNumber} — ${blueprint.chapterName.en}`}
-            </h1>
-            {isBoth && (
-              <div className="text-base font-semibold text-slate-700 font-hindi">
-                मॉडल सेट {blueprint.setNumber} — {blueprint.chapterName.hi}
-              </div>
-            )}
-            <p className="text-sm text-slate-600 max-w-2xl">
-              {isBoth
-                ? `${blueprint.focusTheme.en} · ${blueprint.focusTheme.hi}`
+          <div className="mt-6 flex items-center gap-3 text-sm font-semibold text-[#0F172A]">
+            <Loader2 className="w-4 h-4 text-[#059669] animate-spin shrink-0" />
+            <span>
+              {loadingPaper
+                ? isHi
+                  ? `मॉडल सेट ${blueprint.setNumber} (${blueprint.chapterName.hi}) लोड हो रहा है...`
+                  : `Loading Model Set ${blueprint.setNumber} — ${blueprint.chapterName.en}...`
                 : isHi
-                ? blueprint.focusTheme.hi
-                : blueprint.focusTheme.en}
-            </p>
+                ? `मॉडल सेट ${blueprint.setNumber} तैयार किया जा रहा है...`
+                : `Preparing Model Set ${blueprint.setNumber}...`}
+            </span>
           </div>
 
-          {/* Official BSEB 70-mark compliance summary */}
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 py-4 border-y border-slate-200 text-sm">
-            <div>
-              <div className="text-xs text-slate-500">
-                {isHi ? 'खण्ड - अ (वस्तुनिष्ठ)' : 'Section A (Objective MCQs)'}
-              </div>
-              <div className="font-semibold text-[#0F172A] tabular-nums mt-0.5">
-                {isHi ? '70 प्रश्न · कोई 35 हल करें (35 अंक)' : '70 Questions · Attempt 35 (35 Marks)'}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">
-                {isHi ? 'खण्ड - ब (लघु उत्तरीय)' : 'Section B (Short Answer)'}
-              </div>
-              <div className="font-semibold text-[#0F172A] tabular-nums mt-0.5">
-                {isHi ? '20 प्रश्न · कोई 10 हल करें (20 अंक)' : '20 Questions · Attempt 10 (20 Marks)'}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">
-                {isHi ? 'खण्ड - स (दीर्घ उत्तरीय)' : 'Section C (Long Answer)'}
-              </div>
-              <div className="font-semibold text-[#0F172A] tabular-nums mt-0.5">
-                {isHi ? '6 प्रश्न · कोई 3 हल करें (15 अंक)' : '6 Questions · Attempt 3 (15 Marks)'}
-              </div>
+          <div className="mt-6 space-y-3 animate-pulse">
+            <div className="h-4 bg-slate-100 rounded w-3/4" />
+            <div className="h-4 bg-slate-100 rounded w-1/2" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <div className="h-10 bg-slate-100 rounded-lg" />
+              <div className="h-10 bg-slate-100 rounded-lg" />
+              <div className="h-10 bg-slate-100 rounded-lg" />
+              <div className="h-10 bg-slate-100 rounded-lg" />
             </div>
           </div>
 
-          {/* Student view: Clean upcoming notice with instant jump to ready sets */}
-          {!isDeveloper ? (
-            <div className="mt-8 space-y-4">
-              <p className="text-sm text-slate-600">
-                {isHi
-                  ? 'यह मॉडल सेट शीघ्र ही प्रकाशित किया जाएगा। तब तक आप तुरंत अभ्यास के लिए तैयार मॉडल सेट 33 (संपूर्ण पाठ्यक्रम) या सेट 1 (अध्याय-वार) हल कर सकते हैं।'
-                  : 'This model set is scheduled to be published soon. Meanwhile, you can practice full 70-mark bilingual Model Set 33 (Full Syllabus) or Model Set 1 (Chapter-Wise) right now.'}
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+          {isDeveloper && generationError && (
+            <div className="mt-6 p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs sm:text-sm text-red-800 flex items-start gap-2.5">
+              <XCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <span>{generationError}</span>
+            </div>
+          )}
+
+          {isDeveloper && !loadingPaper && (
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {pdfCount > 0 ? (
                 <button
                   type="button"
-                  onClick={() => onJumpToSet(33)}
-                  className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#059669] hover:bg-[#047857] rounded-lg transition-colors cursor-pointer"
+                  onClick={onGenerateCurrentSet}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#059669] hover:bg-[#047857] rounded-lg cursor-pointer"
                 >
-                  {isHi ? 'सेट 33 खोलें (संपूर्ण पाठ्यक्रम)' : 'Open Set 33 (Full Syllabus)'}
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{isHi ? 'पीडीएफ से जनरेट करें' : 'Generate from PDF'}</span>
                 </button>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => onJumpToSet(1)}
-                  className="px-4 py-2 text-xs sm:text-sm font-semibold text-[#0F172A] bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer"
+                  onClick={onOpenPdfVault}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#0F172A] bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
                 >
-                  {isHi ? 'सेट 1 खोलें (अध्याय-वार)' : 'Open Set 1 (Chapter-Wise)'}
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{isHi ? 'पीडीएफ अपलोड करें' : 'Upload PDFs'}</span>
                 </button>
-              </div>
-            </div>
-          ) : isGeneratingThis ? (
-            <div className="mt-8 space-y-4">
-              <div className="flex items-center justify-between text-sm">
-                <div className="flex items-center gap-2 font-semibold text-[#0F172A]">
-                  <Loader2 className="w-4 h-4 text-[#059669] animate-spin" />
-                  <span>
-                    {isHi
-                      ? 'एनसीईआरटी पीडीएफ से 70-अंक मॉडल पेपर तैयार हो रहा है...'
-                      : 'Generating 70-mark bilingual BSEB paper from your NCERT PDFs...'}
-                  </span>
-                </div>
-                <span className="font-mono-tabular text-xs font-semibold text-[#059669]">
-                  {generating.percent}%
-                </span>
-              </div>
-              <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#059669] transition-all duration-500"
-                  style={{ width: `${generating.percent}%` }}
-                />
-              </div>
-              <p className="text-xs text-slate-600">{generating.message}</p>
-            </div>
-          ) : (
-            <div className="mt-8 space-y-4">
-              {generationError && (
-                <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs sm:text-sm text-red-800 flex items-start gap-2.5">
-                  <XCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                  <span>{generationError}</span>
-                </div>
               )}
-
-              <p className="text-sm text-slate-600">
-                {pdfCount > 0
-                  ? isHi
-                    ? `आपके ${pdfCount} अपलोड किए गए एनसीईआरटी जीव विज्ञान पीडीएफ तैयार हैं। नीचे क्लिक करके इस सेट के सभी 70 वस्तुनिष्ठ, 20 लघु उत्तरीय और 6 दीर्घ उत्तरीय प्रश्न हिंदी व अंग्रेज़ी दोनों माध्यमों में जनरेट करें।`
-                    : `${pdfCount} uploaded NCERT Biology PDF source(s) attached. Click below to generate all 70 MCQs, 20 Short Answer, and 6 Long Answer questions in both formal BSEB Hindi and English strictly from your uploaded PDFs.`
-                  : isHi
-                  ? 'इस सेट को जनरेट करने के लिए एडमिन पैनल में अपने हिंदी एवं/या अंग्रेज़ी एनसीईआरटी कक्षा 12 जीव विज्ञान पीडीएफ अपलोड करें।'
-                  : 'Upload your Hindi and/or English NCERT Class 12 Biology PDF(s) in the Admin Panel to generate this complete 70-mark board paper strictly from your textbook.'}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                {pdfCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={onGenerateCurrentSet}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#059669] hover:bg-[#047857] rounded-lg transition-colors cursor-pointer"
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    <span>
-                      {isHi
-                        ? `एनसीईआरटी पीडीएफ से सेट ${blueprint.setNumber} जनरेट करें`
-                        : `Generate Set ${blueprint.setNumber} from NCERT PDFs`}
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onOpenPdfVault}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#059669] hover:bg-[#047857] rounded-lg transition-colors cursor-pointer"
-                  >
-                    <Upload className="w-4 h-4" />
-                    <span>
-                      {isHi
-                        ? 'एडमिन पैनल में पीडीएफ अपलोड करें'
-                        : 'Upload NCERT PDFs in Admin Panel'}
-                    </span>
-                  </button>
-                )}
-
-                {pdfCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={onOpenPdfVault}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#0F172A] bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer"
-                  >
-                    <FileText className="w-4 h-4 text-slate-500" />
-                    <span>{isHi ? 'पीडीएफ स्रोत प्रबंधित करें' : 'Manage PDF Sources'}</span>
-                  </button>
-                )}
-              </div>
+              {pdfCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onOpenPdfVault}
+                  className="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#0F172A] bg-white hover:bg-slate-50 border border-slate-200 rounded-lg cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5 text-slate-500" />
+                  <span>{isHi ? 'पीडीएफ स्रोत' : 'PDF Sources'}</span>
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { CheckCircle2, Search, X } from 'lucide-react';
 import { ALL_64_SETS, UNITS } from '../data/curriculum';
-import type { Medium, ModelPaper, SetMode } from '../types/bseb';
+import type { Medium, SetMode } from '../types/bseb';
 
 interface SetSidebarProps {
   medium: Medium;
@@ -9,10 +9,8 @@ interface SetSidebarProps {
   onChangeSetMode: (mode: SetMode) => void;
   selectedSetNumber: number;
   onSelectSet: (setNumber: number) => void;
-  availablePapers: Record<number, ModelPaper>;
   mobileOpen: boolean;
   onCloseMobile: () => void;
-  isDeveloper: boolean;
 }
 
 export const SetSidebar = memo(function SetSidebar({
@@ -21,10 +19,8 @@ export const SetSidebar = memo(function SetSidebar({
   onChangeSetMode,
   selectedSetNumber,
   onSelectSet,
-  availablePapers,
   mobileOpen,
   onCloseMobile,
-  isDeveloper,
 }: SetSidebarProps) {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -44,7 +40,7 @@ export const SetSidebar = memo(function SetSidebar({
     });
   }, [setMode, searchQuery]);
 
-  const readyCount = useMemo(() => Object.keys(availablePapers).length, [availablePapers]);
+  const readyCount = ALL_64_SETS.length;
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white border-r border-slate-200">
@@ -131,7 +127,6 @@ export const SetSidebar = memo(function SetSidebar({
                 <div className="space-y-1">
                   {unitSets.map((item) => {
                     const isSelected = selectedSetNumber === item.setNumber;
-                    const hasPaper = Boolean(availablePapers[item.setNumber]);
                     return (
                       <button
                         key={item.setNumber}
@@ -155,30 +150,14 @@ export const SetSidebar = memo(function SetSidebar({
                             {medium === 'hi' ? `सेट ${item.setNumber}` : `Set ${item.setNumber}`} ·{' '}
                             {item.setCode}
                           </span>
-                          {hasPaper ? (
-                            <span
-                              className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                                isSelected ? 'text-[#34D399]' : 'text-[#059669]'
-                              }`}
-                            >
-                              <CheckCircle2 className="w-3 h-3" />
-                              {medium === 'hi' ? 'तैयार' : 'Ready'}
-                            </span>
-                          ) : (
-                            <span
-                              className={`text-[11px] ${
-                                isSelected ? 'text-slate-300' : 'text-slate-400'
-                              }`}
-                            >
-                              {isDeveloper
-                                ? medium === 'hi'
-                                  ? 'पीडीएफ'
-                                  : 'PDF Gen'
-                                : medium === 'hi'
-                                ? 'शीघ्र'
-                                : 'Soon'}
-                            </span>
-                          )}
+                          <span
+                            className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                              isSelected ? 'text-[#34D399]' : 'text-[#059669]'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            {medium === 'hi' ? 'तैयार' : 'Ready'}
+                          </span>
                         </div>
                         <div
                           className={`text-xs font-medium mt-0.5 line-clamp-1 ${
@@ -213,7 +192,6 @@ export const SetSidebar = memo(function SetSidebar({
             </div>
             {filteredSets.map((item) => {
               const isSelected = selectedSetNumber === item.setNumber;
-              const hasPaper = Boolean(availablePapers[item.setNumber]);
               return (
                 <button
                   key={item.setNumber}
@@ -237,30 +215,14 @@ export const SetSidebar = memo(function SetSidebar({
                       {medium === 'hi' ? `सेट ${item.setNumber}` : `Set ${item.setNumber}`} ·{' '}
                       {item.setCode}
                     </span>
-                    {hasPaper ? (
-                      <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                          isSelected ? 'text-[#34D399]' : 'text-[#059669]'
-                        }`}
-                      >
-                        <CheckCircle2 className="w-3 h-3" />
-                        {medium === 'hi' ? 'तैयार' : 'Ready'}
-                      </span>
-                    ) : (
-                      <span
-                        className={`text-[11px] ${
-                          isSelected ? 'text-slate-300' : 'text-slate-400'
-                        }`}
-                      >
-                        {isDeveloper
-                          ? medium === 'hi'
-                            ? 'पीडीएफ'
-                            : 'PDF Gen'
-                          : medium === 'hi'
-                          ? 'शीघ्र'
-                          : 'Soon'}
-                      </span>
-                    )}
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                        isSelected ? 'text-[#34D399]' : 'text-[#059669]'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3 h-3" />
+                      {medium === 'hi' ? 'तैयार' : 'Ready'}
+                    </span>
                   </div>
                   <div
                     className={`text-xs font-medium mt-0.5 line-clamp-1 ${
